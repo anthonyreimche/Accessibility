@@ -10,7 +10,6 @@
 import { ColorOverrides } from "./ColorOverrides";
 import { React, api } from "./rt";
 import type { ColorVisionFilter } from "./safelight";
-import { CLASSES } from "./styles";
 
 export const COLOR_VISION_OPTIONS: { value: ColorVisionFilter; label: string }[] = [
   { value: "none", label: "Off" },
@@ -20,8 +19,9 @@ export const COLOR_VISION_OPTIONS: { value: ColorVisionFilter; label: string }[]
 ];
 
 export function AccessibilitySettings() {
-  const { Field, OptionRow, ToggleField, useFieldVisible } = api.preferences.fields;
+  const { Field, OptionRow, ToggleField } = api.preferences.fields;
   const { ScaleStepper } = api.components;
+  const { Stack } = api.ui;
   const useSettings = api.stores.useSettings;
   const updateSettings = api.appSettings.update;
 
@@ -37,10 +37,9 @@ export function AccessibilitySettings() {
   const keyboardCanvasEditing = useSettings((s) => s.keyboardCanvasEditing);
   const editingHighlights = useSettings((s) => s.editingHighlights);
   const reduceMotion = useSettings((s) => s.reduceMotion);
-  const scaleNoteVisible = useFieldVisible("Interface scale");
 
   return (
-    <div className={CLASSES.stack}>
+    <Stack gap={16}>
       <ToggleField
         label="Match system accessibility settings"
         hint="Also apply your operating system's reduced-motion, increased-contrast and reduced-transparency preferences. The options below add to these — they never switch a system preference back off. (Windows High Contrast mode is always respected.)"
@@ -49,25 +48,20 @@ export function AccessibilitySettings() {
       />
       <ToggleField
         label="High contrast"
-        hint="Override the current theme with a maximal-contrast palette (WCAG AA). The Dark and Neutral themes switch to a high-contrast dark palette; the Light theme to a high-contrast light one. Your default theme is left unchanged while this is off."
+        hint="Override the current theme with a maximal-contrast palette. The Dark and Neutral themes switch to a high-contrast dark palette; the Light theme to a high-contrast light one. Your default theme is left unchanged while this is off."
         checked={highContrast}
         onChange={(v) => updateSettings({ highContrast: v })}
       />
-      <div>
-        <Field label="Interface scale">
-          <ScaleStepper
-            value={uiScale}
-            onChange={(v) => updateSettings({ uiScale: v })}
-            label="Interface scale"
-          />
-        </Field>
-        {scaleNoteVisible && (
-          <p className={CLASSES.note}>
-            Enlarges the whole interface — text included — up to 200%. The same
-            control lives under Interface ▸ Interface scale.
-          </p>
-        )}
-      </div>
+      <Field
+        label="Interface scale"
+        hint="Enlarges the whole interface — text included — up to 200%. The same control lives under Interface ▸ Interface scale."
+      >
+        <ScaleStepper
+          value={uiScale}
+          onChange={(v) => updateSettings({ uiScale: v })}
+          label="Interface scale"
+        />
+      </Field>
       <ToggleField
         label="Larger text"
         hint="Enlarge the smallest labels and drop their all-caps styling so they read as words — without scaling the rest of the interface. Best for cramped labels; it can reflow tight rows."
@@ -82,7 +76,7 @@ export function AccessibilitySettings() {
       />
       <ToggleField
         label="Lowercase headings"
-        hint="Show the all-caps section headings in Title Case (capitalise the first letter of each word) instead of UPPERCASE, which is harder to read at a glance."
+        hint="Show the all-caps section headings in Title Case (capitalize the first letter of each word) instead of UPPERCASE, which is harder to read at a glance."
         checked={lowercaseHeadings}
         onChange={(v) => updateSettings({ lowercaseHeadings: v })}
       />
@@ -127,6 +121,6 @@ export function AccessibilitySettings() {
         onChange={(v) => updateSettings({ reduceMotion: v })}
       />
       <ColorOverrides />
-    </div>
+    </Stack>
   );
 }

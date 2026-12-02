@@ -7,9 +7,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccessibilitySettings } from "../src/AccessibilitySettings";
+import { SETTINGS_KEYWORDS } from "../src/index";
 import { React, initRuntime } from "../src/rt";
 import type { AppSettings } from "../src/safelight";
-import { CLASSES } from "../src/styles";
 import { fakeApi, type Rig } from "./support/fake-api";
 
 afterEach(cleanup);
@@ -45,10 +45,11 @@ describe("AccessibilitySettings", () => {
     expect(within(group).getByText("90%")).toBeTruthy();
   });
 
-  it("still says where else the control lives", () => {
+  it("still says where else the control lives, as the field's own hint", () => {
     mount();
     const note = screen.getByText(/The same control lives under Interface/);
-    expect(note.className).toBe(CLASSES.note);
+    expect(note.parentElement?.contains(screen.getByRole("group", { name: "Interface scale" }))).toBe(true);
+    expect(note.className).toBe("");
   });
 
   it("shows the toggles in core's order", () => {
@@ -100,12 +101,54 @@ describe("AccessibilitySettings", () => {
     expect(screen.getByText(/The same control lives under Interface/)).toBeTruthy();
   });
 
-  it("lays the section out as core's column, custom colours last", () => {
+  it("finds the interface scale by its hint, as the other fields are found", () => {
+    mount({ search: "200%" });
+    expect(screen.getByRole("group", { name: "Interface scale" })).toBeTruthy();
+    expect(screen.getByText(/The same control lives under Interface/)).toBeTruthy();
+  });
+
+  it("writes Title Case's hint with Canadian -ize spelling", () => {
     mount();
-    const stack = document.querySelector(`.${CLASSES.stack}`);
+    expect(screen.getByText(/capitalize the first letter of each word/)).toBeTruthy();
+  });
+
+  it("doesn't promise a WCAG level for high contrast, which core's palette misses on some themes", () => {
+    mount();
+    const hint = screen.getByText(/maximal-contrast palette/);
+    expect(hint.textContent).not.toMatch(/WCAG|\bAA\b/);
+  });
+
+  it("lays the section out as the kit's column at core's 16px gap, custom colours last", () => {
+    mount();
+    const stack = document.body.querySelector<HTMLElement>(":scope > div > [data-kit='stack']");
     expect(stack).not.toBeNull();
-    expect(stack?.lastElementChild?.querySelector(`.${CLASSES.colorsTitle}`)?.textContent).toBe(
+    expect(stack?.style.gap).toBe("16px");
+    expect(stack?.lastElementChild?.getAttribute("data-kit")).toBe("section");
+    expect(stack?.lastElementChild?.querySelector("[data-kit='section-title']")?.textContent).toBe(
       "Custom colours — Safelight Neutral",
     );
+  });
+});
+
+// Core matches a section that declares no fields only on its title and
+// keywords, a keyword matching when it contains the whole query (3.2.0).
+const sectionFoundBy = (query: string): boolean =>
+  ["Accessibility", ...SETTINGS_KEYWORDS].some((k) => k.toLowerCase().includes(query.toLowerCase()));
+
+describe("Preferences search", () => {
+  it("finds the section by the name of every setting it shows", () => {
+    const rig = mount();
+    const labels = [...rig.fieldLabels, "Custom colours"];
+    expect(labels).toEqual(expect.arrayContaining(TOGGLES.map(([label]) => label)));
+    expect(labels.filter((label) => !sectionFoundBy(label))).toEqual([]);
+  });
+
+  it.each([
+    "larger controls", "reduce motion", "reduce transparency", "custom colours", "custom colors",
+    "lowercase headings", "colour-vision", "color-vision", "editing highlights", "keyboard canvas",
+    "strong focus", "interface scale", "colour vision", "color vision", "colour vision simulation",
+    "color vision simulation",
+  ])("finds the section by %j", (query) => {
+    expect(sectionFoundBy(query)).toBe(true);
   });
 });

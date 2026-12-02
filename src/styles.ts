@@ -11,42 +11,29 @@ import type { UiTokens } from "./safelight";
 const P = "safelight-a11y";
 
 export const CLASSES = {
-  stack: `${P}-stack`,
-  note: `${P}-note`,
-  colorsHeader: `${P}-colors-header`,
-  colorsTitle: `${P}-colors-title`,
-  colorList: `${P}-color-list`,
-  colorRow: `${P}-color-row`,
   colorLabel: `${P}-color-label`,
-  contrast: `${P}-contrast`,
-  contrastPass: `${P}-contrast-pass`,
-  contrastFail: `${P}-contrast-fail`,
   swatch: `${P}-swatch`,
 } as const;
 
 const C = CLASSES;
 
+/** The swatch's alpha, 0 to 1: the native colour input has none of its own. */
+export const SWATCH_ALPHA = `--${P}-swatch-alpha` as const;
+
 /** `:where()` drops every rule to zero specificity, so any stylesheet that
- *  restyles buttons or inputs wins over them as it wins over core's layered
- *  utilities. The last block repeats core's Accessibility ▸ Larger text and
- *  Lowercase headings rules for these classes, in core's order. The contrast
- *  colours are core's label palette, which `api.ui.tokens` does not carry. */
+ *  restyles inputs wins over them as it wins over core's layered utilities.
+ *  The swatch's chip fills the input and fades to the colour's alpha over a
+ *  checkerboard, so translucent colours look as faint as they draw; the
+ *  checkerboard stops inside the border, which a theme may make translucent.
+ *  The last rule repeats core's Accessibility ▸ Larger text rule for 11px
+ *  text, which core matches by its Tailwind class and so never reaches the
+ *  row labels. */
 export function accessibilityCss(t: UiTokens): string {
   return `
-:where(.${C.stack}) { display: flex; flex-direction: column; gap: 1rem; }
-:where(.${C.note}) { margin-top: 0.25rem; font-size: 10px; line-height: 1.625; color: ${t.textMuted}; }
-:where(.${C.colorsHeader}) { display: flex; align-items: center; justify-content: space-between; }
-:where(.${C.colorsTitle}) { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: ${t.textMuted}; }
-:where(.${C.colorList}) { margin-top: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; }
-:where(.${C.colorRow}) { display: flex; align-items: center; gap: 0.5rem; }
 :where(.${C.colorLabel}) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: ${t.textSecondary}; }
-:where(.${C.contrast}) { font-variant-numeric: tabular-nums; font-size: 10px; }
-:where(.${C.contrastPass}) { color: ${t.labelGreen}; }
-:where(.${C.contrastFail}) { color: ${t.labelRed}; }
-:where(.${C.swatch}) { height: 1.25rem; width: 1.5rem; flex-shrink: 0; cursor: pointer; border-radius: 0.25rem; border: 1px solid ${t.border}; background-color: transparent; padding: 0; }
-html.sl-larger-text .${C.note}, html.sl-larger-text .${C.colorsTitle}, html.sl-larger-text .${C.contrast} { font-size: 12px !important; }
+:where(.${C.swatch}) { align-self: stretch; height: auto; width: 1.5rem; flex-shrink: 0; cursor: pointer; border-radius: 0.25rem; border: 1px solid ${t.border}; background: conic-gradient(${t.textMuted} 25%, ${t.surface2} 0 50%, ${t.textMuted} 0 75%, ${t.surface2} 0) 0 0 / 8px 8px; background-clip: padding-box; padding: 0; overflow: hidden; }
+:where(.${C.swatch})::-webkit-color-swatch-wrapper { padding: 0; }
+:where(.${C.swatch})::-webkit-color-swatch { border: none; border-radius: 0; opacity: var(${SWATCH_ALPHA}, 1); }
 html.sl-larger-text .${C.colorLabel} { font-size: 13px !important; line-height: 1.45 !important; }
-html.sl-larger-text .${C.colorsTitle} { text-transform: none !important; letter-spacing: normal !important; }
-html.sl-title-headings .${C.colorsTitle} { text-transform: capitalize !important; }
 `;
 }

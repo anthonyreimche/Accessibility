@@ -11,7 +11,7 @@
 // so the host's source is not on the type path; React types come from
 // @types/react (dev only).
 
-import type { ButtonHTMLAttributes, ComponentType, InputHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ComponentType, InputHTMLAttributes, ReactNode } from "react";
 
 export interface StoreApi<T> {
   (): T;
@@ -152,6 +152,35 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   onChange: (value: string) => void;
 }
 
+export interface SectionProps {
+  title: ReactNode;
+  /** Optional control rendered at the right of the section header. */
+  right?: ReactNode;
+  children: ReactNode;
+}
+
+export interface BadgeProps {
+  children: ReactNode;
+  /** Explicit background colour; defaults to a neutral surface chip. */
+  color?: string;
+}
+
+export interface StackProps {
+  children: ReactNode;
+  /** Gap in pixels. */
+  gap?: number;
+  style?: CSSProperties;
+}
+
+export interface RowProps {
+  children: ReactNode;
+  gap?: number;
+  align?: CSSProperties["alignItems"];
+  justify?: CSSProperties["justifyContent"];
+  wrap?: boolean;
+  style?: CSSProperties;
+}
+
 export interface SafelightAPI {
   version: 1;
   extensionId: string;
@@ -167,6 +196,10 @@ export interface SafelightAPI {
     tokens: UiTokens;
     Button: (props: ButtonProps) => JSX.Element;
     TextInput: (props: TextInputProps) => JSX.Element;
+    Section: (props: SectionProps) => JSX.Element;
+    Badge: (props: BadgeProps) => JSX.Element;
+    Stack: (props: StackProps) => JSX.Element;
+    Row: (props: RowProps) => JSX.Element;
   };
   stores: {
     useSettings: StoreApi<AppSettings>;

@@ -3,22 +3,49 @@
 // attribution-preservation term (GPL v3 §7b) — see LICENSE. This notice must
 // be preserved in derived versions.
 
-// Custom UI colour overrides for the active theme: retune any of the themable
+// Custom UI colour overrides for the active theme: retune the interface's
 // colour tokens with a hex field + native colour picker when the theme's own
 // choices don't suit (low vision, bright ambient light, personal preference).
 // Overrides are stored per theme in the app settings and applied over the
-// theme — and over high contrast — by core's accessibility engine. Text
-// colours show a live WCAG contrast ratio against the panel background so
-// users can self-correct.
+// theme — and over high contrast — by core's accessibility engine. Each row
+// starts at the colour on screen, and text colours show a live WCAG contrast
+// ratio against what they sit on so users can self-correct. The controls fill
+// shows the contrast of the text core draws on it, whose colour core doesn't
+// let a custom colour change. A saved colour core isn't drawing (it repaints
+// a glass theme's own colours when the window material changes) is marked
+// Not applied, and Reapply saves the colours again so core draws them. Reapply
+// is held while Reduce transparency is on: core then writes every saved colour
+// and theme surface as written, translucent, instead of opaque.
 
+import type { CSSProperties } from "react";
 import { React, api } from "./rt";
-import { CLASSES } from "./styles";
+import { CLASSES, SWATCH_ALPHA } from "./styles";
 
-/** A text field's contrast is measured against `against` (worst of them), else the panel background. */
 const NOTE =
-  "Retune any colour for the current theme. Each field starts at the theme's own value; edited colours override the theme (and high contrast) and are saved per theme. Text colours show their contrast against the panel background: aim for 4.5:1 or higher.";
+  "Retune the interface colours below for the current theme. Each field starts at the colour on screen; edited colours override the theme (and high contrast) and are saved per theme. Text colours show their contrast against what they sit on: aim for 4.5:1 or higher.";
 
-export const OVERRIDE_FIELDS: { var: string; label: string; text?: boolean; against?: string[] }[] = [
+const REAPPLY_TITLE =
+  "Draw your saved colours again: Safelight dropped some of them when the window's transparency changed";
+
+const REAPPLY_HELD_TITLE =
+  "Turn Reduce transparency off first: while it's on, Safelight would draw your saved colours and the theme's panels translucent";
+
+/** Wide enough for the widest contrast chip, so the chips form one column. */
+const CONTRAST_SLOT: CSSProperties = {
+  minWidth: "3.75rem",
+  display: "inline-flex",
+  justifyContent: "flex-end",
+  flexShrink: 0,
+};
+
+export const OVERRIDE_FIELDS: {
+  var: string;
+  label: string;
+  /** Text, measured against the panel background. */
+  text?: boolean;
+  /** A fill, measured against the text core draws on it in this colour. */
+  textOn?: string;
+}[] = [
   { var: "--color-surface-0", label: "Background — base" },
   { var: "--color-surface-1", label: "Background — panels" },
   { var: "--color-surface-2", label: "Background — raised" },
@@ -31,49 +58,143 @@ export const OVERRIDE_FIELDS: { var: string; label: string; text?: boolean; agai
   { var: "--color-text-muted", label: "Text — muted", text: true },
   { var: "--color-accent", label: "Accent" },
   { var: "--color-accent-hover", label: "Accent — hover" },
-  { var: "--color-slider-fill", label: "Controls / selection" },
-  {
-    var: "--color-on-accent",
-    label: "Text — on accent",
-    text: true,
-    against: ["--color-slider-fill", "--color-accent"],
-  },
+  { var: "--color-slider-fill", label: "Controls / selection", textOn: "--color-on-accent" },
 ];
+
+type OverrideField = (typeof OVERRIDE_FIELDS)[number];
 
 /** What the core draws for a token a theme leaves unset, mirroring its index.css defaults. */
 const CORE_DEFAULTS: Record<string, string> = { "--color-on-accent": "#ffffff" };
 
-/** Parse #rgb / #rrggbb (with or without #) → {r,g,b} 0..255, or null. */
-function parseHex(raw: string): { r: number; g: number; b: number } | null {
-  const m = raw.trim().replace(/^#/, "").toLowerCase();
-  if (/^[0-9a-f]{3}$/.test(m)) {
-    return {
-      r: parseInt(m[0] + m[0], 16),
-      g: parseInt(m[1] + m[1], 16),
-      b: parseInt(m[2] + m[2], 16),
-    };
-  }
-  if (/^[0-9a-f]{6}$/.test(m)) {
-    return {
-      r: parseInt(m.slice(0, 2), 16),
-      g: parseInt(m.slice(2, 4), 16),
-      b: parseInt(m.slice(4, 6), 16),
-    };
-  }
-  return null;
+const PANEL_LAYERS = ["--color-surface-0", "--color-surface-1"];
+
+/** Channels 0..255, alpha 0..1. */
+interface Rgba {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
 }
 
-/** Normalize any accepted hex spelling to #rrggbb, or null if invalid. */
-export function normalizeHex(raw: string): string | null {
-  const c = parseHex(raw);
-  if (!c) return null;
-  const h = (n: number) => n.toString(16).padStart(2, "0");
-  return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
+const OVERRIDABLE = new Set(OVERRIDE_FIELDS.map((f) => f.var));
+const READ_VARS = [...OVERRIDABLE, ...OVERRIDE_FIELDS.flatMap((f) => (f.textOn ? [f.textOn] : []))];
+
+const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 };
+const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 };
+
+function parseHex(digits: string): Rgba | null {
+  if (!/^[0-9a-f]+$/.test(digits)) return null;
+  const pairs =
+    digits.length === 3 || digits.length === 4
+      ? [...digits].map((d) => d + d)
+      : digits.length === 6 || digits.length === 8
+        ? (digits.match(/../g) ?? [])
+        : null;
+  if (!pairs) return null;
+  const [r, g, b, a = 255] = pairs.map((p) => parseInt(p, 16));
+  return { r, g, b, a: a / 255 };
 }
 
-function relLuminance(hex: string): number | null {
-  const c = parseHex(hex);
-  if (!c) return null;
+/** A number, or a percentage of `full`. */
+function parseAmount(raw: string, full: number): number | null {
+  const m = /^(-?\d*\.?\d+)(%?)$/.exec(raw);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  return m[2] ? (n / 100) * full : n;
+}
+
+/** The arguments of an rgb()/hsl() call, in the comma or the space-and-slash syntax. */
+function functionArgs(body: string): string[] | null {
+  let parts: string[];
+  if (body.includes(",")) {
+    parts = body.split(",").map((p) => p.trim());
+  } else {
+    const [channels, alpha, extra] = body.split("/").map((p) => p.trim());
+    if (extra != null) return null;
+    parts = channels.split(/\s+/);
+    if (alpha != null) parts.push(alpha);
+  }
+  return parts.length === 3 || parts.length === 4 ? parts : null;
+}
+
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const k = (n: number) => (n + h / 30) % 12;
+  const f = (n: number) => l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [f(0) * 255, f(8) * 255, f(4) * 255];
+}
+
+const RELATIVE = /^rgba?\(\s*from\s+(.+?)\s+r\s+g\s+b\s*(?:\/\s*(\S+)\s*)?\)$/;
+
+/** `rgb(from <colour> r g b [/ alpha])`, the relative colour core writes to
+ *  make a glass surface opaque, with the channels passed through unchanged. */
+function parseRelative(v: string): Rgba | null {
+  const m = RELATIVE.exec(v);
+  if (!m) return null;
+  const origin = parseColour(m[1]);
+  if (!origin) return null;
+  if (m[2] == null || m[2] === "alpha") return origin;
+  const a = parseAmount(m[2], 1);
+  return a == null ? null : { ...origin, a };
+}
+
+/** The CSS colour notations themes and core use: hex (3, 4, 6 or 8 digits,
+ *  `#` optional), rgb()/rgba(), hsl()/hsla(), `transparent` and the relative
+ *  `rgb(from …)`. */
+function parseColour(raw: string): Rgba | null {
+  const v = raw.trim().toLowerCase();
+  if (v === "transparent") return { ...BLACK, a: 0 };
+  if (/^rgba?\(\s*from\s/.test(v)) return parseRelative(v);
+  const fn = /^(rgba?|hsla?)\((.*)\)$/.exec(v);
+  if (!fn) return parseHex(v.replace(/^#/, ""));
+  const args = functionArgs(fn[2]);
+  if (!args) return null;
+  const a = args[3] != null ? parseAmount(args[3], 1) : 1;
+  if (a == null) return null;
+  if (fn[1].startsWith("rgb")) {
+    const [r, g, b] = args.slice(0, 3).map((c) => parseAmount(c, 255));
+    return r == null || g == null || b == null ? null : { r, g, b, a };
+  }
+  const h = parseAmount(args[0].replace(/deg$/, ""), 360);
+  const s = args[1].endsWith("%") ? parseAmount(args[1], 1) : null;
+  const l = args[2].endsWith("%") ? parseAmount(args[2], 1) : null;
+  if (h == null || s == null || l == null) return null;
+  const [r, g, b] = hslToRgb(((h % 360) + 360) % 360, s, l);
+  return { r, g, b, a };
+}
+
+const clampByte = (n: number) => Math.min(255, Math.max(0, Math.round(n)));
+const byteHex = (n: number) => clampByte(n).toString(16).padStart(2, "0");
+
+/** #rrggbb, or #rrggbbaa for a colour that isn't opaque unless `withAlpha` is off. */
+function formatHex(c: Rgba, withAlpha = true): string {
+  const rgb = `#${byteHex(c.r)}${byteHex(c.g)}${byteHex(c.b)}`;
+  const alpha = clampByte(Math.min(1, Math.max(0, c.a)) * 255);
+  return withAlpha && alpha < 255 ? `${rgb}${byteHex(alpha)}` : rgb;
+}
+
+/** Any accepted colour spelling as #rrggbb (#rrggbbaa with alpha), or null if invalid. */
+export function normalizeColour(raw: string): string | null {
+  const c = parseColour(raw);
+  return c ? formatHex(c) : null;
+}
+
+/** Whether core draws `saved` for a token it shows as `onScreen`, as written
+ *  or made opaque for Reduce transparency. A screen value that can't be read
+ *  is taken as drawn, since there is nothing to tell the user. */
+function drawsSaved(onScreen: string | undefined, saved: string): boolean {
+  const want = normalizeColour(saved);
+  if (onScreen == null || want == null || parseColour(onScreen) == null) return true;
+  const origin = RELATIVE.exec(onScreen.trim().toLowerCase())?.[1];
+  return [onScreen, origin].some((v) => v != null && normalizeColour(v) === want);
+}
+
+/** `top` laid over an opaque `bottom`. */
+function over(top: Rgba, bottom: Rgba): Rgba {
+  const mix = (t: number, b: number) => t * top.a + b * (1 - top.a);
+  return { r: mix(top.r, bottom.r), g: mix(top.g, bottom.g), b: mix(top.b, bottom.b), a: 1 };
+}
+
+function relLuminance(c: Rgba): number {
   const lin = (v: number) => {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
@@ -81,39 +202,108 @@ function relLuminance(hex: string): number | null {
   return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
 }
 
-/** WCAG contrast ratio between two hex colours, or null if either is invalid. */
-export function contrastRatio(a: string, b: string): number | null {
+function ratio(a: Rgba, b: Rgba): number {
   const la = relLuminance(a);
   const lb = relLuminance(b);
-  if (la == null || lb == null) return null;
-  const hi = Math.max(la, lb);
-  const lo = Math.min(la, lb);
-  return (hi + 0.05) / (lo + 0.05);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-function unsetValue(k: string): string {
-  const computed = normalizeHex(getComputedStyle(document.documentElement).getPropertyValue(k));
-  return computed ?? CORE_DEFAULTS[k] ?? "";
+/** WCAG contrast ratio between two opaque colours, or null if either is invalid. */
+export function contrastRatio(a: string, b: string): number | null {
+  const ca = parseColour(a);
+  const cb = parseColour(b);
+  return ca && cb ? ratio(ca, cb) : null;
 }
 
-function worstContrast(text: string, fills: string[], panel: string): number | null {
-  const ratios = (fills.length > 0 ? fills : [panel]).map((fill) => contrastRatio(text, fill));
-  return ratios.some((x) => x == null) ? null : Math.min(...(ratios as number[]));
+/** Each token as the page draws it (the theme, high contrast, Reduce
+ *  transparency and the custom colours composed by core), leaving out the
+ *  unset ones; JSON, so an unchanged screen reads as the same snapshot. */
+function readScreen(): string {
+  const styles = getComputedStyle(document.documentElement);
+  const out: Record<string, string> = {};
+  for (const k of READ_VARS) {
+    const v = styles.getPropertyValue(k).trim();
+    if (v !== "") out[k] = v;
+  }
+  return JSON.stringify(out);
+}
+
+/** Core repaints :root for settings, OS preferences and the window material,
+ *  some of them after a round trip to the window, so the root itself is
+ *  watched rather than the settings behind it. */
+function subscribeScreen(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+  return () => observer.disconnect();
+}
+
+/** Whether Reduce transparency is on, by the class core sets for it or for
+ *  the OS preference it follows. */
+function readOpaque(): boolean {
+  return document.documentElement.classList.contains("sl-opaque");
+}
+
+function useScreen(): Record<string, string> {
+  const snapshot = React.useSyncExternalStore(subscribeScreen, readScreen);
+  return React.useMemo(() => JSON.parse(snapshot) as Record<string, string>, [snapshot]);
+}
+
+interface Measured {
+  ratio: number;
+  translucent: boolean;
 }
 
 export function ColorOverrides() {
-  const { Button } = api.ui;
+  const { Button, Row, Section, Stack } = api.ui;
   const themes = api.registry.use((s) => s.themes);
   const activeId = api.stores.useThemeStore((s) => s.activeId);
   const overridesAll = api.stores.useSettings((s) => s.colorOverrides);
+  const screen = useScreen();
+  const opaque = React.useSyncExternalStore(subscribeScreen, readOpaque);
 
   const theme = themes[activeId];
   const themeVars = theme?.vars ?? {};
   const ov = overridesAll[activeId] ?? {};
   const anyOverridden = Object.keys(ov).length > 0;
+  const notDrawn = new Set(
+    OVERRIDE_FIELDS.filter((f) => ov[f.var] != null && !drawsSaved(screen[f.var], ov[f.var])).map((f) => f.var),
+  );
 
-  const effective = (k: string): string => ov[k] ?? themeVars[k] ?? unsetValue(k);
-  const surface1 = effective("--color-surface-1");
+  /** The first readable of: what the page draws, the saved custom colour,
+   *  the theme's value, core's default. The page comes first because core
+   *  doesn't always draw a saved colour: on a theme with a window material it
+   *  repaints the theme's own colours over it when the material changes. */
+  const effective = (k: string): string => {
+    const sources = [screen[k], OVERRIDABLE.has(k) ? ov[k] : undefined, themeVars[k], CORE_DEFAULTS[k]];
+    const present = sources.filter((v): v is string => v != null);
+    return present.find((v) => parseColour(v) != null) ?? present[0] ?? "";
+  };
+  const colour = (k: string): Rgba | null => parseColour(effective(k));
+
+  // What shows through a translucent window can't be read, so translucent
+  // colours are laid over a backdrop of the theme's own polarity.
+  const backdrop = theme?.colorScheme === "light" ? WHITE : BLACK;
+  const layered = (keys: string[]): Rgba | null =>
+    keys.reduce<Rgba | null>((under, k) => {
+      const c = colour(k);
+      return under && c ? over(c, under) : null;
+    }, backdrop);
+  const measure = (f: OverrideField): Measured | null => {
+    const pair = f.text
+      ? { text: f.var, fills: PANEL_LAYERS }
+      : f.textOn
+        ? { text: f.textOn, fills: [...PANEL_LAYERS, f.var] }
+        : null;
+    if (!pair) return null;
+    const text = colour(pair.text);
+    const fill = layered(pair.fills);
+    if (!text || !fill) return null;
+    const involved = [pair.text, ...pair.fills];
+    return { ratio: ratio(over(text, fill), fill), translucent: involved.some((k) => (colour(k)?.a ?? 1) < 1) };
+  };
+
+  const values = OVERRIDE_FIELDS.map((f) => normalizeColour(effective(f.var)) ?? effective(f.var));
+  const hexChars = Math.max(7, ...values.map((v) => v.length));
 
   const setOverride = (k: string, hex: string) => {
     api.appSettings.update({
@@ -128,6 +318,12 @@ export function ColorOverrides() {
     else delete next[activeId];
     api.appSettings.update({ colorOverrides: next });
   };
+  // Core composes every saved colour whenever the settings change, so saving
+  // the same ones again draws them all, as any edit or reset here also does.
+  const reapply = () => {
+    if (opaque) return;
+    api.appSettings.update({ colorOverrides: { ...overridesAll, [activeId]: { ...ov } } });
+  };
   const resetAll = () => {
     const next = { ...overridesAll };
     delete next[activeId];
@@ -137,83 +333,141 @@ export function ColorOverrides() {
   if (!theme) return null;
 
   return (
-    <div>
-      <div className={CLASSES.colorsHeader}>
-        <span className={CLASSES.colorsTitle} title={NOTE}>Custom colours — {theme.name}</span>
-        {anyOverridden && (
-          <Button size="sm" onClick={resetAll}>
-            Reset all
-          </Button>
-        )}
-      </div>
-      <div className={CLASSES.colorList}>
-        {OVERRIDE_FIELDS.map((f) => (
+    <Section
+      title={<span title={NOTE}>Custom colours — {theme.name}</span>}
+      right={
+        anyOverridden ? (
+          <Row gap={4}>
+            {notDrawn.size > 0 && (
+              <Button size="sm" onClick={reapply} disabled={opaque} title={opaque ? REAPPLY_HELD_TITLE : REAPPLY_TITLE}>
+                Reapply
+              </Button>
+            )}
+            <Button size="sm" onClick={resetAll}>
+              Reset all
+            </Button>
+          </Row>
+        ) : null
+      }
+    >
+      <Stack gap={4}>
+        {OVERRIDE_FIELDS.map((f, i) => (
           <ColorRow
             key={f.var}
             label={f.label}
-            value={effective(f.var)}
-            overridden={ov[f.var] != null}
-            contrast={f.text ? worstContrast(effective(f.var), (f.against ?? []).map(effective), surface1) : null}
-            against={f.against ? "both fills it sits on" : "the panel background"}
+            value={values[i]}
+            hexChars={hexChars}
+            saved={ov[f.var]}
+            drawn={!notDrawn.has(f.var)}
+            othersNotDrawn={[...notDrawn].some((k) => k !== f.var)}
+            reapplyHeld={opaque}
+            contrast={measure(f)}
+            measures={f.textOn ? "Contrast of the text drawn on this fill" : "Contrast against the panel background"}
+            backdrop={backdrop === WHITE ? "white" : "black"}
             onSet={(hex) => setOverride(f.var, hex)}
             onClear={() => clearOverride(f.var)}
           />
         ))}
-      </div>
-    </div>
+      </Stack>
+    </Section>
   );
 }
 
 function ColorRow({
   label,
   value,
-  overridden,
+  hexChars,
+  saved,
+  drawn,
+  othersNotDrawn,
+  reapplyHeld,
   contrast,
-  against,
+  measures,
+  backdrop,
   onSet,
   onClear,
 }: {
   label: string;
   value: string;
-  overridden: boolean;
-  contrast: number | null;
-  against: string;
+  /** The longest value in the section, so every field is one width. */
+  hexChars: number;
+  /** The saved custom colour, if any. */
+  saved: string | undefined;
+  /** False when a colour is saved but core draws something else. */
+  drawn: boolean;
+  /** Another row's saved colour isn't drawn, so any save here brings it back. */
+  othersNotDrawn: boolean;
+  /** Reapply is held while Reduce transparency is on. */
+  reapplyHeld: boolean;
+  contrast: Measured | null;
+  /** The badge tooltip's opening, naming the pair measured. */
+  measures: string;
+  backdrop: string;
   onSet: (hex: string) => void;
   onClear: () => void;
 }) {
-  const { Button, TextInput } = api.ui;
+  const { Badge, Button, Row, TextInput } = api.ui;
   // Local text so intermediate/invalid typing doesn't fight the controlled value;
-  // commit only valid hex, revert to the effective value on blur if invalid.
+  // commit only a valid colour, revert to the effective value on blur if invalid.
   const [text, setText] = React.useState(value);
   React.useEffect(() => setText(value), [value]);
 
-  const pickerValue = normalizeHex(value) ?? "#000000";
+  const current = parseColour(value);
+  const pickerValue = current ? formatHex(current, false) : "#000000";
+  const swatchStyle: CSSProperties & Record<typeof SWATCH_ALPHA, string> = {
+    [SWATCH_ALPHA]: String(Math.round(Math.min(1, Math.max(0, current?.a ?? 1)) * 1000) / 1000),
+  };
+  const pick = (hex: string) => {
+    const picked = parseColour(hex);
+    if (!picked) return;
+    // The native picker has no alpha: keep the theme's translucency, unless
+    // the colour was fully transparent and the pick would never show.
+    onSet(formatHex({ ...picked, a: current && current.a > 0 ? current.a : 1 }));
+  };
   const commit = (raw: string) => {
-    const hex = normalizeHex(raw);
+    const hex = normalizeColour(raw);
     if (hex) onSet(hex);
     else setText(value);
   };
-  const aaPass = contrast != null && contrast >= 4.5;
+  const savedHex = saved == null ? null : (normalizeColour(saved) ?? saved);
+  const resetTitle =
+    (drawn || savedHex == null ? "Reset to theme default" : `Remove your saved colour ${savedHex}, which isn't on screen`) +
+    (othersNotDrawn ? ". Your other saved colours are drawn again too." : "");
+  const aaPass = contrast != null && contrast.ratio >= 4.5;
+  const contrastTitle =
+    `${measures} (WCAG AA needs 4.5:1)` +
+    (contrast?.translucent
+      ? `. These colours are translucent, so it is measured over a ${backdrop} backdrop; what shows through the window changes it.`
+      : "");
 
   return (
-    <div className={CLASSES.colorRow}>
+    <Row gap={8}>
       <span className={CLASSES.colorLabel} title={label}>
         {label}
       </span>
-      {contrast != null && (
+      {!drawn && savedHex != null && (
         <span
-          className={`${CLASSES.contrast} ${aaPass ? CLASSES.contrastPass : CLASSES.contrastFail}`}
-          title={`Contrast against ${against} (WCAG AA needs 4.5:1)`}
+          title={`Your saved colour ${savedHex} isn't on screen: Safelight drew the theme's colour over it when the window's transparency changed. ${reapplyHeld ? "Turn Reduce transparency off, then Reapply draws it again." : "Reapply draws it again."}`}
         >
-          {contrast.toFixed(1)}:1 {aaPass ? "✓" : "✗"}
+          <Badge>Not applied</Badge>
         </span>
       )}
+      <span style={CONTRAST_SLOT}>
+        {contrast != null && (
+          <span title={contrastTitle}>
+            <Badge>
+              {aaPass ? "✓" : "✗"} {contrast.ratio.toFixed(1)}:1
+            </Badge>
+          </span>
+        )}
+      </span>
       <input
         type="color"
         value={pickerValue}
-        onChange={(e) => onSet(e.target.value)}
+        onChange={(e) => pick(e.target.value)}
         aria-label={`${label} colour picker`}
         className={CLASSES.swatch}
+        style={swatchStyle}
       />
       <TextInput
         value={text}
@@ -224,18 +478,18 @@ function ColorRow({
           if (e.key === "Enter") commit(e.currentTarget.value);
         }}
         aria-label={`${label} hex value`}
-        style={{ width: 68, textAlign: "right" }}
+        style={{ width: `calc(${hexChars + 2}ch + 16px)`, textAlign: "right" }}
       />
       <Button
         variant="ghost"
         size="sm"
         onClick={onClear}
-        disabled={!overridden}
+        disabled={saved == null}
         aria-label={`Reset ${label} to the theme default`}
-        title="Reset to theme default"
+        title={resetTitle}
       >
         ↺
       </Button>
-    </div>
+    </Row>
   );
 }

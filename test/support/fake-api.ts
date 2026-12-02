@@ -3,7 +3,8 @@
 // settings store as core's updateSettings does and records each patch. The
 // Preferences field primitives and the ScaleStepper copy core's markup and
 // behaviour (labels, roles, hint text, the search filter, 10% steps between
-// 80% and 200%). Every registration and engine call is recorded.
+// 80% and 200%); the kit's layout pieces copy its structure and mark
+// themselves with `data-kit`. Every registration and engine call is recorded.
 
 import * as React from "react";
 import { create } from "zustand";
@@ -21,7 +22,11 @@ import type {
   StylesheetContribution,
   ThemeState,
   ToggleFieldProps,
+  BadgeProps,
   ButtonProps,
+  RowProps,
+  SectionProps,
+  StackProps,
   TextInputProps,
   UiTokens,
 } from "../../src/safelight";
@@ -45,6 +50,29 @@ function Button({ variant, size, active, full, ...rest }: ButtonProps) {
 
 function TextInput({ value, onChange, ...rest }: TextInputProps) {
   return h("input", { type: "text", "data-kit": "text-input", value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value), ...rest });
+}
+
+function Section({ title, right, children }: SectionProps) {
+  return h("div", { "data-kit": "section" }, h("div", null, h("span", { "data-kit": "section-title" }, title), right), children);
+}
+
+function Badge({ children, color }: BadgeProps) {
+  return h("span", { "data-kit": "badge", "data-color": color }, children);
+}
+
+function Stack({ children, gap = 8, style }: StackProps) {
+  return h("div", { "data-kit": "stack", style: { display: "flex", flexDirection: "column", gap, ...style } }, children);
+}
+
+function Row({ children, gap = 8, align = "center", justify, wrap, style }: RowProps) {
+  return h(
+    "div",
+    {
+      "data-kit": "row",
+      style: { display: "flex", gap, alignItems: align, justifyContent: justify, flexWrap: wrap ? "wrap" : undefined, ...style },
+    },
+    children,
+  );
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -92,6 +120,31 @@ export const LIGHT: RegisteredTheme = {
   vars: { ...NEUTRAL.vars, "--color-surface-1": "#f4f4f4", "--color-text-primary": "#111111" },
 };
 
+/** A translucent theme in the Glass theme's notation: rgb() with alpha, and a
+ *  transparent border. */
+export const GLASS: RegisteredTheme = {
+  id: "theme-glass.theme",
+  name: "Glass",
+  extensionId: "theme-glass",
+  colorScheme: "dark",
+  vars: {
+    "--color-surface-0": "rgb(12 12 12 / 0.6)",
+    "--color-surface-1": "rgb(56 56 56 / 0.3)",
+    "--color-surface-2": "rgb(96 96 96 / 0.3)",
+    "--color-surface-3": "rgb(112 112 112 / 0.35)",
+    "--color-surface-4": "rgb(128 128 128 / 0.4)",
+    "--color-border": "rgb(128 128 128 / 0.32)",
+    "--color-border-subtle": "transparent",
+    "--color-text-primary": "#f5f5f5",
+    "--color-text-secondary": "#c4c4c4",
+    "--color-text-muted": "#aaaaaa",
+    "--color-accent": "#d6d6d6",
+    "--color-accent-hover": "#ececec",
+    "--color-slider-fill": "#b0b0b0",
+    "--color-on-accent": "#121212",
+  },
+};
+
 export type EngineCall = "activate" | "deactivate";
 
 export interface Rig {
@@ -105,12 +158,16 @@ export interface Rig {
   engine: EngineCall[];
   settingsSections: SettingsContribution[];
   stylesheets: StylesheetContribution[];
+  /** Every label a preference field was asked to show or hide by. */
+  fieldLabels: Set<string>;
 }
 
-function makeFields(search: string): PreferenceFields {
+function makeFields(search: string, fieldLabels: Set<string>): PreferenceFields {
   const q = search.trim().toLowerCase();
-  const useFieldVisible = (label: string, hint?: string): boolean =>
-    !q || label.toLowerCase().includes(q) || (hint?.toLowerCase().includes(q) ?? false);
+  const useFieldVisible = (label: string, hint?: string): boolean => {
+    fieldLabels.add(label);
+    return !q || label.toLowerCase().includes(q) || (hint?.toLowerCase().includes(q) ?? false);
+  };
   const hintNode = (hint?: string) => (hint ? h("p", null, hint) : null);
   function Field({ label, hint, children }: FieldProps) {
     if (!useFieldVisible(label, hint)) return null;
@@ -188,6 +245,7 @@ export function fakeApi({
   const engine: EngineCall[] = [];
   const settingsSections: SettingsContribution[] = [];
   const stylesheets: StylesheetContribution[] = [];
+  const fieldLabels = new Set<string>();
   const settings: StoreApi<AppSettings> = create<AppSettings>()(() => ({ ...DEFAULT_SETTINGS, ...initial }));
   const theme: StoreApi<ThemeState> = create<ThemeState>()(() => ({ activeId: activeTheme }));
   const registry: StoreApi<RegistryState> = create<RegistryState>()(() => ({
@@ -200,7 +258,7 @@ export function fakeApi({
     registerSettings: (c) => void settingsSections.push(c),
     registerStylesheet: (c) => void stylesheets.push(c),
     components: { ScaleStepper },
-    ui: { tokens: TOKENS, Button, TextInput },
+    ui: { tokens: TOKENS, Button, TextInput, Section, Badge, Stack, Row },
     stores: { useSettings: settings, useThemeStore: theme },
     registry: { use: (selector) => registry(selector) },
     appSettings: {
@@ -209,11 +267,11 @@ export function fakeApi({
         settings.setState(patch);
       },
     },
-    preferences: { fields: makeFields(search) },
+    preferences: { fields: makeFields(search, fieldLabels) },
     accessibility: {
       activate: () => void engine.push("activate"),
       deactivate: () => void engine.push("deactivate"),
     },
   };
-  return { api, settings, theme, registry, updates, engine, settingsSections, stylesheets };
+  return { api, settings, theme, registry, updates, engine, settingsSections, stylesheets, fieldLabels };
 }

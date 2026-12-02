@@ -17,12 +17,20 @@ import { accessibilityCss } from "./styles";
 export const STYLESHEET_ID = "safelight.accessibility.styles";
 
 export const SETTINGS_KEYWORDS = [
-  "a11y", "wcag", "contrast", "vision", "colour blind", "colour blind",
+  "a11y", "wcag", "contrast", "vision", "colour blind", "color blind",
   "colorblind", "protanopia", "deuteranopia", "tritanopia", "focus",
   "zoom", "magnify", "scale", "legible", "readable", "text size",
   "font size", "uppercase", "caps", "hit target", "transparency",
   "opacity", "motion", "system", "os", "prefers", "forced colours",
   "high contrast mode", "keyboard",
+  // Core matches a section with no declared fields on its keywords alone, so
+  // every setting the custom component shows is findable by its name here.
+  "match system accessibility settings", "high contrast", "interface scale",
+  "larger text", "larger controls", "lowercase headings",
+  "strong focus indicator", "reduce transparency", "colour-vision simulation",
+  "color-vision simulation", "colour vision simulation", "color vision simulation",
+  "keyboard canvas editing", "editing highlights",
+  "reduce motion", "custom colours", "custom colors",
 ];
 
 export function activate(host: SafelightAPI): void {
