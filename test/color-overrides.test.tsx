@@ -1,7 +1,7 @@
 // Custom colours in a DOM, over real zustand stores: one row per themable
 // token starting at the active theme's value, contrast ratios on the text
 // rows, edits saved per theme through the app settings (hex field on Enter or
-// blur, the native picker), invalid hex reverted, and single and whole-theme
+// blur, the kit's colour picker), invalid hex reverted, and single and whole-theme
 // resets.
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -21,7 +21,7 @@ function mount(options: Parameters<typeof fakeApi>[0] = {}): Rig {
 }
 
 const hex = (label: string) => screen.getByLabelText<HTMLInputElement>(`${label} hex value`);
-const picker = (label: string) => screen.getByLabelText<HTMLInputElement>(`${label} colour picker`);
+const picker = (label: string) => screen.getByLabelText<HTMLInputElement>(`${label} colour`);
 const clear = (label: string) => screen.getByLabelText<HTMLButtonElement>(`Reset ${label} to the theme default`);
 const badges = () => [...document.querySelectorAll<HTMLElement>("[data-kit='badge']")];
 const row = (label: string) => hex(label).closest<HTMLElement>("[data-kit='row']");
@@ -68,11 +68,13 @@ describe("hex helpers", () => {
 });
 
 describe("ColorOverrides", () => {
-  it("builds its text fields and reset buttons from the app's controls", () => {
+  it("builds its text fields, colour pickers and reset buttons from the app's controls", () => {
     mount();
     expect(hex("Border").dataset.kit).toBe("text-input");
     expect(clear("Border").dataset.kit).toBe("button");
-    expect(picker("Border").dataset.kit).toBeUndefined();
+    expect(picker("Border").dataset.kit).toBe("colour-swatch-picker");
+    expect(picker("Border").hasAttribute("data-alpha")).toBe(true);
+    expect(document.querySelector("input[type='color']")).toBeNull();
     expect(clear("Border").closest("[data-kit='row']")).not.toBeNull();
     expect(badges()).toHaveLength(4);
   });
@@ -183,9 +185,9 @@ describe("ColorOverrides", () => {
     expect(rig.updates).toHaveLength(1);
   });
 
-  it("saves a colour from the native picker and recomputes contrast", () => {
+  it("saves a colour from the picker and recomputes contrast", () => {
     const rig = mount();
-    fireEvent.input(picker("Background — panels"), { target: { value: "#ffffff" } });
+    fireEvent.change(picker("Background — panels"), { target: { value: "#ffffff" } });
     expect(rig.settings.getState().colorOverrides[NEUTRAL.id]).toEqual({ "--color-surface-1": "#ffffff" });
     const primary = contrastRatio("#e8e8e8", "#ffffff") ?? 0;
     expect(badges()[0].textContent).toBe(`✗ ${primary.toFixed(1)}:1`);
@@ -273,11 +275,13 @@ describe("ColorOverrides on a translucent theme", () => {
     expect(hex("Text — primary").value).toBe("#f5f5f5");
   });
 
-  it("gives the pickers the colour itself, never black", () => {
+  it("gives the pickers the colour with its own opacity, never black", () => {
     glass();
-    expect(picker("Background — base").value).toBe("#0c0c0c");
-    expect(picker("Background — raised ++").value).toBe("#808080");
-    expect(picker("Border").value).toBe("#808080");
+    expect(picker("Background — base").value).toBe("#0c0c0c99");
+    expect(picker("Background — raised ++").value).toBe("#80808066");
+    expect(picker("Border").value).toBe("#80808052");
+    expect(picker("Border — subtle").value).toBe("#00000000");
+    expect(picker("Text — primary").value).toBe("#f5f5f5");
   });
 
   it("measures text against the panel laid over the base, over the dark backdrop", () => {
@@ -289,25 +293,24 @@ describe("ColorOverrides on a translucent theme", () => {
     expect(ratios[0].parentElement?.getAttribute("title")).toMatch(/translucent/);
   });
 
-  it("shows each swatch at its colour's own opacity", () => {
-    glass();
-    const alpha = (label: string) => picker(label).style.getPropertyValue("--safelight-a11y-swatch-alpha");
-    expect(alpha("Border")).toBe("0.322");
-    expect(alpha("Background — raised ++")).toBe("0.4");
-    expect(alpha("Border — subtle")).toBe("0");
-    expect(alpha("Text — primary")).toBe("1");
-  });
-
-  it("keeps the theme's alpha when a colour is picked", () => {
+  it("saves a picked colour with the opacity the picker gives it, as 8-digit hex", () => {
     const rig = glass();
-    fireEvent.input(picker("Background — panels"), { target: { value: "#ff0000" } });
+    fireEvent.change(picker("Background — panels"), { target: { value: "#ff00004d" } });
     expect(rig.settings.getState().colorOverrides[GLASS.id]).toEqual({ "--color-surface-1": "#ff00004d" });
+    fireEvent.change(picker("Background — panels"), { target: { value: "#ff0000" } });
+    expect(rig.settings.getState().colorOverrides[GLASS.id]).toEqual({ "--color-surface-1": "#ff0000" });
   });
 
   it("makes a fully transparent colour opaque when one is picked, so the pick shows", () => {
     const rig = glass();
-    fireEvent.input(picker("Border — subtle"), { target: { value: "#ff0000" } });
+    fireEvent.change(picker("Border — subtle"), { target: { value: "#ff000000" } });
     expect(rig.settings.getState().colorOverrides[GLASS.id]).toEqual({ "--color-border-subtle": "#ff0000" });
+  });
+
+  it("keeps a transparent colour's own colour when only its opacity is picked", () => {
+    const rig = glass();
+    fireEvent.change(picker("Border — subtle"), { target: { value: "#00000080" } });
+    expect(rig.settings.getState().colorOverrides[GLASS.id]).toEqual({ "--color-border-subtle": "#00000080" });
   });
 
   it("saves a typed colour as written: 8-digit hex keeps its alpha, rgb() is accepted", () => {
@@ -365,7 +368,7 @@ describe("ColorOverrides with Reduce transparency on a glass theme", () => {
     paint({ "--color-surface-0": "color-mix(in srgb, red 50%, blue)" });
     glass();
     expect(hex("Background — base").value).toBe("#0c0c0c99");
-    expect(picker("Background — base").value).toBe("#0c0c0c");
+    expect(picker("Background — base").value).toBe("#0c0c0c99");
   });
 });
 
@@ -445,7 +448,7 @@ describe("ColorOverrides when core draws something other than the saved colours"
     });
     glassWithSaved();
     expect(hex("Background — panels").value).toBe("#3838384d");
-    expect(picker("Background — panels").value).toBe("#383838");
+    expect(picker("Background — panels").value).toBe("#3838384d");
     expect(hex("Text — muted").value).toBe("#aaaaaa");
     expect(clear("Text — muted").disabled).toBe(false);
   });

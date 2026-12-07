@@ -24,6 +24,7 @@ import type {
   ToggleFieldProps,
   BadgeProps,
   ButtonProps,
+  ColourSwatchPickerProps,
   RowProps,
   SectionProps,
   StackProps,
@@ -50,6 +51,18 @@ function Button({ variant, size, active, full, ...rest }: ButtonProps) {
 
 function TextInput({ value, onChange, ...rest }: TextInputProps) {
   return h("input", { type: "text", "data-kit": "text-input", value, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value), ...rest });
+}
+
+/** The colour picker as a field holding its hex: a test sends a colour as the picker would. */
+function ColourSwatchPicker({ label, value, alpha, onChange }: ColourSwatchPickerProps) {
+  return h("input", {
+    type: "text",
+    "data-kit": "colour-swatch-picker",
+    "data-alpha": alpha ? "" : undefined,
+    "aria-label": label,
+    value,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value),
+  });
 }
 
 function Section({ title, right, children }: SectionProps) {
@@ -258,7 +271,7 @@ export function fakeApi({
     registerSettings: (c) => void settingsSections.push(c),
     registerStylesheet: (c) => void stylesheets.push(c),
     components: { ScaleStepper },
-    ui: { tokens: TOKENS, Button, TextInput, Section, Badge, Stack, Row },
+    ui: { tokens: TOKENS, Button, TextInput, ColourSwatchPicker, Section, Badge, Stack, Row },
     stores: { useSettings: settings, useThemeStore: theme },
     registry: { use: (selector) => registry(selector) },
     appSettings: {

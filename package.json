@@ -1,7 +1,7 @@
 {
   "name": "safelight-accessibility",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.1.0",
   "description": "Accessibility extension for Safelight: high contrast, colour-vision simulation, larger text and controls, reduced motion and transparency, and custom colours.",
   "type": "module",
   "scripts": {

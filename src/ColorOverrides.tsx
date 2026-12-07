@@ -4,7 +4,7 @@
 // be preserved in derived versions.
 
 // Custom UI colour overrides for the active theme: retune the interface's
-// colour tokens with a hex field + native colour picker when the theme's own
+// colour tokens with a hex field + core's colour picker when the theme's own
 // choices don't suit (low vision, bright ambient light, personal preference).
 // Overrides are stored per theme in the app settings and applied over the
 // theme — and over high contrast — by core's accessibility engine. Each row
@@ -19,7 +19,7 @@
 
 import type { CSSProperties } from "react";
 import { React, api } from "./rt";
-import { CLASSES, SWATCH_ALPHA } from "./styles";
+import { CLASSES } from "./styles";
 
 const NOTE =
   "Retune the interface colours below for the current theme. Each field starts at the colour on screen; edited colours override the theme (and high contrast) and are saved per theme. Text colours show their contrast against what they sit on: aim for 4.5:1 or higher.";
@@ -406,23 +406,20 @@ function ColorRow({
   onSet: (hex: string) => void;
   onClear: () => void;
 }) {
-  const { Badge, Button, Row, TextInput } = api.ui;
+  const { Badge, Button, ColourSwatchPicker, Row, TextInput } = api.ui;
   // Local text so intermediate/invalid typing doesn't fight the controlled value;
   // commit only a valid colour, revert to the effective value on blur if invalid.
   const [text, setText] = React.useState(value);
   React.useEffect(() => setText(value), [value]);
 
   const current = parseColour(value);
-  const pickerValue = current ? formatHex(current, false) : "#000000";
-  const swatchStyle: CSSProperties & Record<typeof SWATCH_ALPHA, string> = {
-    [SWATCH_ALPHA]: String(Math.round(Math.min(1, Math.max(0, current?.a ?? 1)) * 1000) / 1000),
-  };
+  const pickerValue = current ? formatHex(current) : "#000000";
   const pick = (hex: string) => {
     const picked = parseColour(hex);
     if (!picked) return;
-    // The native picker has no alpha: keep the theme's translucency, unless
-    // the colour was fully transparent and the pick would never show.
-    onSet(formatHex({ ...picked, a: current && current.a > 0 ? current.a : 1 }));
+    // A new colour picked for a fully transparent one would never show.
+    const recoloured = current != null && formatHex(picked, false) !== formatHex(current, false);
+    onSet(formatHex(picked.a === 0 && current?.a === 0 && recoloured ? { ...picked, a: 1 } : picked));
   };
   const commit = (raw: string) => {
     const hex = normalizeColour(raw);
@@ -461,14 +458,7 @@ function ColorRow({
           </span>
         )}
       </span>
-      <input
-        type="color"
-        value={pickerValue}
-        onChange={(e) => pick(e.target.value)}
-        aria-label={`${label} colour picker`}
-        className={CLASSES.swatch}
-        style={swatchStyle}
-      />
+      <ColourSwatchPicker label={`${label} colour`} value={pickerValue} alpha onChange={pick} />
       <TextInput
         value={text}
         spellCheck={false}

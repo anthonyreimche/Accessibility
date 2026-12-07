@@ -20,17 +20,18 @@ Accessibility**:
   colour on screen, high contrast and Reduce transparency included, and
   follows them as they change. Text colours show their contrast against the
   panel background, and the controls and selection colour shows the contrast
-  of the text drawn on it. Swatches show each colour's transparency. On a
-  translucent theme the contrast is measured over a plain backdrop, since the
-  desktop behind the window can't be read.
+  of the text drawn on it. Swatches show each colour's transparency, and the
+  picker each opens sets the opacity too. On a translucent theme the contrast
+  is measured over a plain backdrop, since the desktop behind the window
+  can't be read.
 
 Disabling the extension removes every one of these. The app stays
 screen-reader navigable either way: names, roles, focus handling and the
 focus ring are part of Safelight itself.
 
-Until Safelight 3.2.0 this was the built-in `core.accessibility`. The
-overlays are still applied by Safelight; the extension switches them on and
-off and provides the settings.
+It needs Safelight 3.2.10 or later. Until Safelight 3.2.0 this was the
+built-in `core.accessibility`. The overlays are still applied by Safelight;
+the extension switches them on and off and provides the settings.
 
 ## Known issues in Safelight
 

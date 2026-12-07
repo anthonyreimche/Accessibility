@@ -5,7 +5,8 @@
 
 // The slice of Safelight's extension API this extension touches, mirrored from
 // the app's src/extensions/types.ts, src/extensions/ui-kit.tsx,
-// src/extensions/registry.ts, src/extensions/themes.ts,
+// src/extensions/api/components.ts, src/extensions/registry.ts,
+// src/extensions/themes.ts,
 // src/state/settings-store.ts, src/ui/components/ScaleStepper.tsx and
 // src/ui/components/PreferencesDialog.tsx. Extensions are standalone bundles,
 // so the host's source is not on the type path; React types come from
@@ -152,6 +153,26 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   onChange: (value: string) => void;
 }
 
+/** A hex colour as a small swatch that opens a picker in a popover. Needs
+ *  Safelight 3.2.10. */
+export interface ColourSwatchPickerProps {
+  /** The colour as hex: `#rrggbb`, or `#rrggbbaa` with alpha; `#rgb` and
+   *  `#rgba` read too. */
+  value: string;
+  /** Live while a drag lasts, and once for a key or a typed hex: lower-case
+   *  `#rrggbb`, or `#rrggbbaa` for a colour that isn't opaque with `alpha`. */
+  onChange(hex: string): void;
+  /** A drag ended, or a key or a typed hex changed the colour. */
+  onCommit?(): void;
+  /** The swatch's accessible name, such as "Accent colour". */
+  label: string;
+  /** Adds an opacity bar, and the hex field takes 8 digits. */
+  alpha?: boolean;
+  /** The swatch's tooltip; "Choose the <label>" by default. */
+  title?: string;
+  disabled?: boolean;
+}
+
 export interface SectionProps {
   title: ReactNode;
   /** Optional control rendered at the right of the section header. */
@@ -196,6 +217,10 @@ export interface SafelightAPI {
     tokens: UiTokens;
     Button: (props: ButtonProps) => JSX.Element;
     TextInput: (props: TextInputProps) => JSX.Element;
+    /** A hex colour as a small swatch that shows it at its own opacity and
+     *  opens a picker in a popover, with an opacity bar for `alpha`. Needs
+     *  Safelight 3.2.10. */
+    ColourSwatchPicker: (props: ColourSwatchPickerProps) => JSX.Element;
     Section: (props: SectionProps) => JSX.Element;
     Badge: (props: BadgeProps) => JSX.Element;
     Stack: (props: StackProps) => JSX.Element;
