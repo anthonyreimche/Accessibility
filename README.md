@@ -33,6 +33,10 @@ It needs Safelight 3.2.10 or later. Until Safelight 3.2.0 this was the
 built-in `core.accessibility`. The overlays are still applied by Safelight;
 the extension switches them on and off and provides the settings.
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, Preferences ▸ Extensions ▸ Accessibility follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. The settings Safelight also shows under Interface use the same words there.
+
 ## Known issues in Safelight
 
 These come from Safelight itself and need a fix there:

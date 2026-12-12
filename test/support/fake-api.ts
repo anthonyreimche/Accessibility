@@ -173,7 +173,13 @@ export interface Rig {
   stylesheets: StylesheetContribution[];
   /** Every label a preference field was asked to show or hide by. */
   fieldLabels: Set<string>;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
+
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 
 function makeFields(search: string, fieldLabels: Set<string>): PreferenceFields {
   const q = search.trim().toLowerCase();
@@ -248,12 +254,21 @@ export function fakeApi({
   themes = [NEUTRAL, LIGHT],
   activeTheme = NEUTRAL.id,
   search = "",
+  language = "en",
+  messages = {},
 }: {
   settings?: Partial<AppSettings>;
   themes?: RegisteredTheme[];
   activeTheme?: string;
   search?: string;
+  language?: string;
+  messages?: Record<string, string>;
 } = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const updates: Partial<AppSettings>[] = [];
   const engine: EngineCall[] = [];
   const settingsSections: SettingsContribution[] = [];
@@ -270,6 +285,13 @@ export function fakeApi({
     react: React,
     registerSettings: (c) => void settingsSections.push(c),
     registerStylesheet: (c) => void stylesheets.push(c),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     components: { ScaleStepper },
     ui: { tokens: TOKENS, Button, TextInput, ColourSwatchPicker, Section, Badge, Stack, Row },
     stores: { useSettings: settings, useThemeStore: theme },
@@ -286,5 +308,5 @@ export function fakeApi({
       deactivate: () => void engine.push("deactivate"),
     },
   };
-  return { api, settings, theme, registry, updates, engine, settingsSections, stylesheets, fieldLabels };
+  return { api, settings, theme, registry, updates, engine, settingsSections, stylesheets, fieldLabels, asked };
 }

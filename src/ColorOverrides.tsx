@@ -30,6 +30,25 @@ const REAPPLY_TITLE =
 const REAPPLY_HELD_TITLE =
   "Turn Reduce transparency off first: while it's on, Safelight would draw your saved colours and the theme's panels translucent";
 
+/** The contrast chip's tooltip, by the pair it measures and, for translucent
+ *  colours, the backdrop they're measured over. */
+const CONTRAST_TITLES = {
+  panel: {
+    opaque: "Contrast against the panel background (WCAG AA needs 4.5:1)",
+    black:
+      "Contrast against the panel background (WCAG AA needs 4.5:1). These colours are translucent, so it is measured over a black backdrop; what shows through the window changes it.",
+    white:
+      "Contrast against the panel background (WCAG AA needs 4.5:1). These colours are translucent, so it is measured over a white backdrop; what shows through the window changes it.",
+  },
+  fill: {
+    opaque: "Contrast of the text drawn on this fill (WCAG AA needs 4.5:1)",
+    black:
+      "Contrast of the text drawn on this fill (WCAG AA needs 4.5:1). These colours are translucent, so it is measured over a black backdrop; what shows through the window changes it.",
+    white:
+      "Contrast of the text drawn on this fill (WCAG AA needs 4.5:1). These colours are translucent, so it is measured over a white backdrop; what shows through the window changes it.",
+  },
+} as const;
+
 /** Wide enough for the widest contrast chip, so the chips form one column. */
 const CONTRAST_SLOT: CSSProperties = {
   minWidth: "3.75rem",
@@ -260,6 +279,7 @@ export function ColorOverrides() {
   const overridesAll = api.stores.useSettings((s) => s.colorOverrides);
   const screen = useScreen();
   const opaque = React.useSyncExternalStore(subscribeScreen, readOpaque);
+  const t = api.i18n.useT();
 
   const theme = themes[activeId];
   const themeVars = theme?.vars ?? {};
@@ -334,17 +354,17 @@ export function ColorOverrides() {
 
   return (
     <Section
-      title={<span title={NOTE}>Custom colours — {theme.name}</span>}
+      title={<span title={t(NOTE)}>{t("Custom colours — {theme}", { theme: theme.name })}</span>}
       right={
         anyOverridden ? (
           <Row gap={4}>
             {notDrawn.size > 0 && (
-              <Button size="sm" onClick={reapply} disabled={opaque} title={opaque ? REAPPLY_HELD_TITLE : REAPPLY_TITLE}>
-                Reapply
+              <Button size="sm" onClick={reapply} disabled={opaque} title={t(opaque ? REAPPLY_HELD_TITLE : REAPPLY_TITLE)}>
+                {t("Reapply")}
               </Button>
             )}
             <Button size="sm" onClick={resetAll}>
-              Reset all
+              {t("Reset all")}
             </Button>
           </Row>
         ) : null
@@ -354,7 +374,7 @@ export function ColorOverrides() {
         {OVERRIDE_FIELDS.map((f, i) => (
           <ColorRow
             key={f.var}
-            label={f.label}
+            label={t(f.label)}
             value={values[i]}
             hexChars={hexChars}
             saved={ov[f.var]}
@@ -362,7 +382,7 @@ export function ColorOverrides() {
             othersNotDrawn={[...notDrawn].some((k) => k !== f.var)}
             reapplyHeld={opaque}
             contrast={measure(f)}
-            measures={f.textOn ? "Contrast of the text drawn on this fill" : "Contrast against the panel background"}
+            measures={f.textOn ? "fill" : "panel"}
             backdrop={backdrop === WHITE ? "white" : "black"}
             onSet={(hex) => setOverride(f.var, hex)}
             onClear={() => clearOverride(f.var)}
@@ -400,13 +420,14 @@ function ColorRow({
   /** Reapply is held while Reduce transparency is on. */
   reapplyHeld: boolean;
   contrast: Measured | null;
-  /** The badge tooltip's opening, naming the pair measured. */
-  measures: string;
-  backdrop: string;
+  /** The pair the badge measures: text on the panel, or text on this fill. */
+  measures: keyof typeof CONTRAST_TITLES;
+  backdrop: "white" | "black";
   onSet: (hex: string) => void;
   onClear: () => void;
 }) {
   const { Badge, Button, ColourSwatchPicker, Row, TextInput } = api.ui;
+  const t = api.i18n.useT();
   // Local text so intermediate/invalid typing doesn't fight the controlled value;
   // commit only a valid colour, revert to the effective value on blur if invalid.
   const [text, setText] = React.useState(value);
@@ -428,14 +449,16 @@ function ColorRow({
   };
   const savedHex = saved == null ? null : (normalizeColour(saved) ?? saved);
   const resetTitle =
-    (drawn || savedHex == null ? "Reset to theme default" : `Remove your saved colour ${savedHex}, which isn't on screen`) +
-    (othersNotDrawn ? ". Your other saved colours are drawn again too." : "");
+    drawn || savedHex == null
+      ? t(othersNotDrawn ? "Reset to theme default. Your other saved colours are drawn again too." : "Reset to theme default")
+      : t(
+          othersNotDrawn
+            ? "Remove your saved colour {colour}, which isn't on screen. Your other saved colours are drawn again too."
+            : "Remove your saved colour {colour}, which isn't on screen",
+          { colour: savedHex },
+        );
   const aaPass = contrast != null && contrast.ratio >= 4.5;
-  const contrastTitle =
-    `${measures} (WCAG AA needs 4.5:1)` +
-    (contrast?.translucent
-      ? `. These colours are translucent, so it is measured over a ${backdrop} backdrop; what shows through the window changes it.`
-      : "");
+  const contrastTitle = t(CONTRAST_TITLES[measures][contrast?.translucent ? backdrop : "opaque"]);
 
   return (
     <Row gap={8}>
@@ -444,9 +467,14 @@ function ColorRow({
       </span>
       {!drawn && savedHex != null && (
         <span
-          title={`Your saved colour ${savedHex} isn't on screen: Safelight drew the theme's colour over it when the window's transparency changed. ${reapplyHeld ? "Turn Reduce transparency off, then Reapply draws it again." : "Reapply draws it again."}`}
+          title={t(
+            reapplyHeld
+              ? "Your saved colour {colour} isn't on screen: Safelight drew the theme's colour over it when the window's transparency changed. Turn Reduce transparency off, then Reapply draws it again."
+              : "Your saved colour {colour} isn't on screen: Safelight drew the theme's colour over it when the window's transparency changed. Reapply draws it again.",
+            { colour: savedHex },
+          )}
         >
-          <Badge>Not applied</Badge>
+          <Badge>{t("Not applied")}</Badge>
         </span>
       )}
       <span style={CONTRAST_SLOT}>
@@ -458,7 +486,7 @@ function ColorRow({
           </span>
         )}
       </span>
-      <ColourSwatchPicker label={`${label} colour`} value={pickerValue} alpha onChange={pick} />
+      <ColourSwatchPicker label={t("{label} colour", { label })} value={pickerValue} alpha onChange={pick} />
       <TextInput
         value={text}
         spellCheck={false}
@@ -467,7 +495,7 @@ function ColorRow({
         onKeyDown={(e) => {
           if (e.key === "Enter") commit(e.currentTarget.value);
         }}
-        aria-label={`${label} hex value`}
+        aria-label={t("{label} hex value", { label })}
         style={{ width: `calc(${hexChars + 2}ch + 16px)`, textAlign: "right" }}
       />
       <Button
@@ -475,7 +503,7 @@ function ColorRow({
         size="sm"
         onClick={onClear}
         disabled={saved == null}
-        aria-label={`Reset ${label} to the theme default`}
+        aria-label={t("Reset {label} to the theme default", { label })}
         title={resetTitle}
       >
         ↺
