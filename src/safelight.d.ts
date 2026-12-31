@@ -40,6 +40,8 @@ export interface AppSettings {
   largerControls: boolean;
   lowercaseHeadings: boolean;
   reduceTransparency: boolean;
+  /** Needs Safelight 3.3.1. */
+  showLabelNames: boolean;
   syncOSAccessibility: boolean;
   keyboardCanvasEditing: boolean;
   colorOverrides: ColorOverrides;

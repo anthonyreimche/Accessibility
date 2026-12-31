@@ -16,6 +16,8 @@
   "Draw a thick outline around whichever control has keyboard focus, so it's easy to see where you are when navigating by keyboard.": "在具有鍵盤焦點的控制項周圍繪製粗外框，以鍵盤瀏覽時能輕鬆看出目前位置。",
   "Reduce transparency": "減少透明效果",
   "Make translucent backgrounds opaque so edges and content read clearly.": "將半透明背景變為不透明，讓邊緣和內容清楚易讀。",
+  "Colour label names": "色標名稱",
+  "Write the name of a photo's colour label on its thumbnail in the grid and the Filmstrip, and in its row in the list, so labels can be told apart without their colour.": "在格線和底片列的縮圖上，以及清單的列中，寫出相片色標的名稱，不靠顏色也能分辨色標。",
   "Colour-vision simulation": "色覺模擬",
   "Filters the whole window so you can check how the interface and your photo read to colour-blind viewers. This recolours the image too — turn it off for colour-critical editing.": "對整個視窗套用濾鏡，讓你檢查介面和相片在色盲觀看者眼中的樣子。這也會改變影像的顏色——進行顏色要求嚴格的編輯時請關閉。",
   "Off": "關",

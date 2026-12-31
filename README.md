@@ -11,6 +11,8 @@ Accessibility**:
 - **Larger text, Larger controls, Lowercase headings:** bigger small labels
   without all-caps, bigger hit targets, Title Case section headings.
 - **Strong focus indicator, Reduce transparency, Reduce motion.**
+- **Colour label names:** a photo's colour label written on its thumbnail and
+  in its list row, to tell labels apart without their colour.
 - **Colour-vision simulation:** protanopia, deuteranopia or tritanopia over
   the whole window, photo included.
 - **Keyboard canvas editing, Editing highlights:** arrow-key editing of canvas
@@ -29,7 +31,7 @@ Disabling the extension removes every one of these. The app stays
 screen-reader navigable either way: names, roles, focus handling and the
 focus ring are part of Safelight itself.
 
-It needs Safelight 3.2.10 or later. Until Safelight 3.2.0 this was the
+It needs Safelight 3.3.1 or later. Until Safelight 3.2.0 this was the
 built-in `core.accessibility`. The overlays are still applied by Safelight;
 the extension switches them on and off and provides the settings.
 

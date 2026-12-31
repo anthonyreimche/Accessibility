@@ -16,6 +16,8 @@
   "Draw a thick outline around whichever control has keyboard focus, so it's easy to see where you are when navigating by keyboard.": "Zeichnet einen dicken Rahmen um das Bedienelement mit dem Tastaturfokus, damit Sie bei der Tastaturnavigation leicht sehen, wo Sie sind.",
   "Reduce transparency": "Transparenz reduzieren",
   "Make translucent backgrounds opaque so edges and content read clearly.": "Macht durchscheinende Hintergründe deckend, damit Kanten und Inhalte klar lesbar sind.",
+  "Colour label names": "Namen der Farbetiketten",
+  "Write the name of a photo's colour label on its thumbnail in the grid and the Filmstrip, and in its row in the list, so labels can be told apart without their colour.": "Schreibt den Namen des Farbetiketts eines Fotos auf seine Miniatur im Raster und im Filmstreifen und in seine Zeile in der Liste, damit sich die Etiketten auch ohne ihre Farbe unterscheiden lassen.",
   "Colour-vision simulation": "Simulation von Farbsehschwächen",
   "Filters the whole window so you can check how the interface and your photo read to colour-blind viewers. This recolours the image too — turn it off for colour-critical editing.": "Filtert das gesamte Fenster, damit Sie prüfen können, wie die Oberfläche und Ihr Foto für Menschen mit Farbsehschwäche wirken. Das färbt auch das Bild um – schalten Sie die Simulation für farbkritische Bearbeitung aus.",
   "Off": "Aus",

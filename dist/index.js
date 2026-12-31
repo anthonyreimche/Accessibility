@@ -375,7 +375,7 @@ var z = [
 	}
 ];
 function B() {
-	let { Field: n, OptionRow: r, ToggleField: i } = t.preferences.fields, { ScaleStepper: a } = t.components, { Stack: o } = t.ui, s = t.stores.useSettings, c = t.appSettings.update, l = t.i18n.useT(), u = s((e) => e.syncOSAccessibility), d = s((e) => e.highContrast), f = s((e) => e.uiScale), p = s((e) => e.largerText), m = s((e) => e.largerControls), h = s((e) => e.lowercaseHeadings), g = s((e) => e.strongFocus), _ = s((e) => e.reduceTransparency), v = s((e) => e.colorVisionFilter), y = s((e) => e.keyboardCanvasEditing), b = s((e) => e.editingHighlights), x = s((e) => e.reduceMotion);
+	let { Field: n, OptionRow: r, ToggleField: i } = t.preferences.fields, { ScaleStepper: a } = t.components, { Stack: o } = t.ui, s = t.stores.useSettings, c = t.appSettings.update, l = t.i18n.useT(), u = s((e) => e.syncOSAccessibility), d = s((e) => e.highContrast), f = s((e) => e.uiScale), p = s((e) => e.largerText), m = s((e) => e.largerControls), h = s((e) => e.lowercaseHeadings), g = s((e) => e.strongFocus), _ = s((e) => e.reduceTransparency), v = s((e) => e.showLabelNames), y = s((e) => e.colorVisionFilter), b = s((e) => e.keyboardCanvasEditing), x = s((e) => e.editingHighlights), S = s((e) => e.reduceMotion);
 	return /* @__PURE__ */ e.createElement(o, { gap: 16 }, /* @__PURE__ */ e.createElement(i, {
 		label: l("Match system accessibility settings"),
 		hint: l("Also apply your operating system's reduced-motion, increased-contrast and reduced-transparency preferences. The options below add to these — they never switch a system preference back off. (Windows High Contrast mode is always respected.)"),
@@ -418,11 +418,16 @@ function B() {
 		hint: l("Make translucent backgrounds opaque so edges and content read clearly."),
 		checked: _,
 		onChange: (e) => c({ reduceTransparency: e })
+	}), /* @__PURE__ */ e.createElement(i, {
+		label: l("Colour label names"),
+		hint: l("Write the name of a photo's colour label on its thumbnail in the grid and the Filmstrip, and in its row in the list, so labels can be told apart without their colour."),
+		checked: v,
+		onChange: (e) => c({ showLabelNames: e })
 	}), /* @__PURE__ */ e.createElement(n, {
 		label: l("Colour-vision simulation"),
 		hint: l("Filters the whole window so you can check how the interface and your photo read to colour-blind viewers. This recolours the image too — turn it off for colour-critical editing.")
 	}, /* @__PURE__ */ e.createElement(r, {
-		value: v,
+		value: y,
 		options: z.map((e) => ({
 			...e,
 			label: l(e.label)
@@ -431,23 +436,23 @@ function B() {
 	})), /* @__PURE__ */ e.createElement(i, {
 		label: l("Keyboard canvas editing"),
 		hint: l("Edit direct-manipulation tools with the keyboard: focus a tool (e.g. the tone curve) and use the arrow keys. Also shows the tone curve's numeric point editor (In/Out, prev/next, add/remove)."),
-		checked: y,
+		checked: b,
 		onChange: (e) => c({ keyboardCanvasEditing: e })
 	}), /* @__PURE__ */ e.createElement(i, {
 		label: l("Editing highlights"),
 		hint: l("Draw the selection/focus ring on the active point in canvas editors (such as the tone curve). Turn off to hide these visible editing highlights."),
-		checked: b,
+		checked: x,
 		onChange: (e) => c({ editingHighlights: e })
 	}), /* @__PURE__ */ e.createElement(i, {
 		label: l("Reduce motion"),
 		hint: l("Minimize animated UI affordances."),
-		checked: x,
+		checked: S,
 		onChange: (e) => c({ reduceMotion: e })
 	}), /* @__PURE__ */ e.createElement(L, null));
 }
 //#endregion
 //#region src/index.tsx
-var V = "safelight.accessibility.styles", H = /* @__PURE__ */ "a11y.wcag.contrast.vision.colour blind.color blind.colorblind.protanopia.deuteranopia.tritanopia.focus.zoom.magnify.scale.legible.readable.text size.font size.uppercase.caps.hit target.transparency.opacity.motion.system.os.prefers.forced colours.high contrast mode.keyboard.match system accessibility settings.high contrast.interface scale.larger text.larger controls.lowercase headings.strong focus indicator.reduce transparency.colour-vision simulation.color-vision simulation.colour vision simulation.color vision simulation.keyboard canvas editing.editing highlights.reduce motion.custom colours.custom colors".split(".");
+var V = "safelight.accessibility.styles", H = /* @__PURE__ */ "a11y.wcag.contrast.vision.colour blind.color blind.colorblind.protanopia.deuteranopia.tritanopia.focus.zoom.magnify.scale.legible.readable.text size.font size.uppercase.caps.hit target.transparency.opacity.motion.system.os.prefers.forced colours.high contrast mode.keyboard.match system accessibility settings.high contrast.interface scale.larger text.larger controls.lowercase headings.strong focus indicator.reduce transparency.colour label names.color label names.colour-vision simulation.color-vision simulation.colour vision simulation.color vision simulation.keyboard canvas editing.editing highlights.reduce motion.custom colours.custom colors".split(".");
 function U(e) {
 	n(e), e.accessibility.activate(), e.registerStylesheet({
 		id: V,

@@ -84,7 +84,7 @@ describe("Accessibility in other languages", () => {
   it("declares the languages it ships, and needs the Safelight that reads them", () => {
     const files = readdirSync(LOCALES).map((f) => f.replace(/\.json$/, "")).sort();
     expect([...manifest.languages.available].sort()).toEqual(files);
-    expect(manifest.minAppVersion).toBe("3.2.11");
+    expect(manifest.minAppVersion).toBe("3.3.1");
   });
 
   it("translates every key it shows, in every language, with the same placeholders", () => {

@@ -34,6 +34,7 @@ export function AccessibilitySettings() {
   const lowercaseHeadings = useSettings((s) => s.lowercaseHeadings);
   const strongFocus = useSettings((s) => s.strongFocus);
   const reduceTransparency = useSettings((s) => s.reduceTransparency);
+  const showLabelNames = useSettings((s) => s.showLabelNames);
   const colorVisionFilter = useSettings((s) => s.colorVisionFilter);
   const keyboardCanvasEditing = useSettings((s) => s.keyboardCanvasEditing);
   const editingHighlights = useSettings((s) => s.editingHighlights);
@@ -92,6 +93,12 @@ export function AccessibilitySettings() {
         hint={t("Make translucent backgrounds opaque so edges and content read clearly.")}
         checked={reduceTransparency}
         onChange={(v) => updateSettings({ reduceTransparency: v })}
+      />
+      <ToggleField
+        label={t("Colour label names")}
+        hint={t("Write the name of a photo's colour label on its thumbnail in the grid and the Filmstrip, and in its row in the list, so labels can be told apart without their colour.")}
+        checked={showLabelNames}
+        onChange={(v) => updateSettings({ showLabelNames: v })}
       />
       <Field
         label={t("Colour-vision simulation")}

@@ -27,7 +27,8 @@ export const SETTINGS_KEYWORDS = [
   // every setting the custom component shows is findable by its name here.
   "match system accessibility settings", "high contrast", "interface scale",
   "larger text", "larger controls", "lowercase headings",
-  "strong focus indicator", "reduce transparency", "colour-vision simulation",
+  "strong focus indicator", "reduce transparency", "colour label names",
+  "color label names", "colour-vision simulation",
   "color-vision simulation", "colour vision simulation", "color vision simulation",
   "keyboard canvas editing", "editing highlights",
   "reduce motion", "custom colours", "custom colors",

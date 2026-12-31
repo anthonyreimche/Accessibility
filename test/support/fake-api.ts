@@ -93,6 +93,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reduceMotion: false,
   highContrast: false,
   strongFocus: false,
+  showLabelNames: false,
   colorVisionFilter: "none",
   largerText: false,
   largerControls: false,

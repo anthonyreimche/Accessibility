@@ -29,6 +29,7 @@ const TOGGLES: [string, keyof AppSettings][] = [
   ["Lowercase headings", "lowercaseHeadings"],
   ["Strong focus indicator", "strongFocus"],
   ["Reduce transparency", "reduceTransparency"],
+  ["Colour label names", "showLabelNames"],
   ["Keyboard canvas editing", "keyboardCanvasEditing"],
   ["Editing highlights", "editingHighlights"],
   ["Reduce motion", "reduceMotion"],
@@ -147,7 +148,7 @@ describe("Preferences search", () => {
     "larger controls", "reduce motion", "reduce transparency", "custom colours", "custom colors",
     "lowercase headings", "colour-vision", "color-vision", "editing highlights", "keyboard canvas",
     "strong focus", "interface scale", "colour vision", "color vision", "colour vision simulation",
-    "color vision simulation",
+    "color vision simulation", "colour label names", "color label",
   ])("finds the section by %j", (query) => {
     expect(sectionFoundBy(query)).toBe(true);
   });
