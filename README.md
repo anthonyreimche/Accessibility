@@ -27,6 +27,10 @@ Accessibility**:
   is measured over a plain backdrop, since the desktop behind the window
   can't be read.
 
+![High contrast and Larger text are switched on in Preferences, and the whole window follows at once.](media/clip-contrast.webp)
+
+![With Colour label names on, each thumbnail says the name of its colour label.](media/clip-labels.webp)
+
 Disabling the extension removes every one of these. The app stays
 screen-reader navigable either way: names, roles, focus handling and the
 focus ring are part of Safelight itself.
