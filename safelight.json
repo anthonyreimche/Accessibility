@@ -3,7 +3,7 @@
   "name": "Accessibility",
   "version": "1.3.0",
   "description": "High-contrast and colour-vision overlays, larger text and controls, reduced motion and transparency, OS-preference sync, and opt-in keyboard editing for the canvas tools. Disable to remove all of these — the app stays screen-reader navigable either way.",
-  "icon": "https://cdn.jsdelivr.net/gh/anthonyreimche/Accessibility@main/media/icon.jpg",
+  "icon": "https://cdn.jsdelivr.net/gh/anthonyreimche/Accessibility@main/media/icon-2.jpg",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-only",
